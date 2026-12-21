@@ -1,0 +1,83 @@
+# τ²-bench (text; airline, retail, telecom). Defaults are the settings behind the paper's MetaEnv number (74.5).
+# See docs/benchmarks/tau2bench.md.
+
+env:
+  conda: metaenv-tau2bench
+
+domains: [airline, retail, telecom]
+subset: null             # null = upstream's full train / test split of each domain; a name restricts every run to
+                         # splits/tau2bench/<name>_<domain>_<split>.json
+
+# The frozen backbone. The agent, the user simulator and the communicate-info judge are called directly through the
+# OpenAI Responses API so that the reasoning effort is applied.
+model: gpt-6-luna
+agent:
+  effort: low            # reasoning effort of the agent during execution
+user:                    # the simulated user (upstream prompts), identical in every stage
+  model: gpt-6-luna
+  effort: low
+judge:                   # judge of "was this fact told to the user" (communicate info, semantic scorer)
+  model: gpt-6-luna
+  effort: low
+# The natural-language-assertion judge is upstream's default (gpt-5.4-mini-2026-03-17, effort low) on upstream's route.
+
+max_steps: 200           # upstream's step limit of a conversation
+max_errors: 10           # upstream's limit on tool errors in a conversation
+concurrency: 8           # conversations in parallel inside one runner process
+workers: 3               # runner / optimizer processes in parallel (one per domain)
+
+collect:                 # unadapted agent on the train split
+  seeds: [301, 302]
+layer1:                  # optimizer for the general module (all domains pooled)
+  effort: high
+  max_tool_calls: 60
+  min_tool_calls: 20     # calls the optimizer must use before it may submit
+  trials: 3              # live trials on the fixed sample of training tasks
+  n_fail: 8              # trial sample per domain: tasks failed in some reference run ...
+  n_ok: 6                # ... and tasks passed in all of them
+  trial_concurrency: 10
+  trial_seed: 400        # trial k runs with seed 400 + k
+collect_l1:              # agent + layer 1 on the train split
+  seeds: [301, 422]
+layer2:                  # optimizer for the domain-specific module, once per domain
+  runs: 1                # how many of the collect_l1 runs the optimizer reads (the first)
+  effort: high
+  max_tool_calls: 55
+  min_tool_calls: 20
+  trials: 3
+  n_fail: 10
+  n_ok: 8
+  trial_concurrency: 10
+  trial_seed: 400
+select:                  # agent + layer 1 + layer-2 candidate on the train split, compared with the collect_l1 runs
+  seeds: [421, 422]
+evaluate:                # test split
+  seeds: [501, 502]
+
+smoke:                   # --smoke: airline only, 2 training and 2 test tasks, one run per stage, smallest optimizer budget
+  domains: [airline]
+  subset: smoke
+  concurrency: 2
+  workers: 1
+  collect:
+    seeds: [301]
+  layer1:
+    max_tool_calls: 20     # fewer leaves no room for the one trial a module needs before it is accepted
+    min_tool_calls: 2
+    trials: 1
+    n_fail: 1
+    n_ok: 1
+    trial_concurrency: 2
+  collect_l1:
+    seeds: [301]
+  layer2:
+    max_tool_calls: 20     # fewer leaves no room for the one trial a module needs before it is accepted
+    min_tool_calls: 2
+    trials: 1
+    n_fail: 1
+    n_ok: 1
+    trial_concurrency: 2
+  select:
+    seeds: [421]
+  evaluate:
+    seeds: [501]

@@ -1,0 +1,14 @@
+# Source games, 30-minute limit: played with the general module (tag l1_30).
+# opponent	map	difficulty	repetition
+Zerg	AutomatonLE	Medium	0
+Zerg	AutomatonLE	Medium	1
+Zerg	AutomatonLE	MediumHard	0
+Zerg	AutomatonLE	MediumHard	1
+Zerg	AutomatonLE	Hard	0
+Zerg	AutomatonLE	Hard	1
+Zerg	KairosJunctionLE	Medium	0
+Zerg	KairosJunctionLE	Medium	1
+Zerg	KairosJunctionLE	MediumHard	0
+Zerg	KairosJunctionLE	MediumHard	1
+Zerg	KairosJunctionLE	Hard	0
+Zerg	KairosJunctionLE	Hard	1

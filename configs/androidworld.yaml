@@ -1,0 +1,52 @@
+# MetaEnv on AndroidWorld. Defaults are the settings of the paper (Table 1: 51.3).
+# See docs/benchmarks/androidworld.md.
+
+env:
+  conda: metaenv-androidworld        # optimizer and scoring; with the native runtime also the emulator runs
+  runtime: auto                  # docker | native | auto (native if /dev/kvm is usable by the user, else docker);
+                                 # the METAENV_AW_RUNTIME environment variable overrides it
+  image: metaenv-androidworld:1.0    # docker runtime: image built by scripts/setup/androidworld.sh
+  keep_container: false          # docker runtime: leave the container running after an emulator stage
+
+model: gpt-6-luna                # frozen backbone: the agent and the optimizer
+
+split:
+  folds: folds.json              # in splits/androidworld/: two folds of 58 task templates, grouped by app
+
+task_seeds: [30, 31, 32]         # --task_random_seed of AndroidWorld; one run of every template per seed
+
+agent:
+  name: t3a_openai               # T3A interaction loop, accessibility-tree observations (patched upstream run.py)
+  effort: low                    # reasoning effort for execution
+  # The step limit is AndroidWorld's own: 10 x the task's complexity (10 to 60 steps), not a setting here.
+
+layer1:                          # the general module: fixed protocol rules of the T3A step loop (not learned)
+  format_retries: 2              # re-ask up to this many times, without using a step, when a reply cannot be parsed
+  answer_ends_episode: true      # an `answer` action ends the episode
+
+optimizer:                       # Layer 2: one proposal per target fold, from the other fold's collect_l1 episodes
+  effort: high                   # reasoning effort for experience analysis and module construction
+  max_tool_calls: 80             # the submit tool is forced when one call is left
+  min_tool_calls: 35             # a submit before this many tool calls is sent back
+
+emulators:
+  per_run: 5                     # emulators per (fold, seed) run. Keep 5: a task's instance parameters derive
+                                 # from the task list of its shard, so this number is part of the protocol.
+  parallel_runs: 6               # (fold, seed) runs at once: 6 x 5 = 30 emulators, as in the paper (about 7 GB
+                                 # of RAM and 2 cores each). Lower it on a smaller machine.
+  cores: 2                       # CPU cores per emulator
+  stagger_s: 45                  # delay between the starts of parallel runs (boots do not overlap)
+  attempts: 3                    # a run is resumed until every task has a result, at most this many times
+  shard_timeout_s: 3600          # wall-clock limit of one emulator's task list
+  first_slot: 0                  # first emulator slot (console port 5554 + 2 x slot, gRPC port 8554 + slot)
+
+smoke:
+  split:
+    folds: smoke.json            # 2 task templates per fold
+  task_seeds: [30]
+  optimizer:
+    max_tool_calls: 12
+    min_tool_calls: 6
+  emulators:
+    per_run: 1
+    parallel_runs: 2

@@ -1,0 +1,74 @@
+# EB-ALFRED (EmbodiedBench): defaults are the settings of the paper (MetaEnv = 81.7). See docs/benchmarks/ebalfred.md.
+
+env:
+  conda: metaenv-ebalfred             # runner and optimizer (scripts/setup/ebalfred.sh); Python 3.9
+
+simulator_home: null              # where the AI2-THOR 2.1.0 build is kept; null = $METAENV_DATA/ebalfred/ai2thor
+
+display:                          # AI2-THOR 2.1.0 needs an X display with GLX
+  number: auto                    # auto = every stage starts its own Xvfb (software rendering, no GPU) on a free
+                                  # display and stops it at the end; or the number of an X server that is already
+                                  # running (e.g. 0 for an Xorg on a GPU), which is then used as it is
+  xvfb: null                      # Xvfb binary; null = $METAENV_DATA/ebalfred/xvfb/usr/bin/Xvfb if setup unpacked one
+                                  # there, else `Xvfb` on PATH
+  screen: 1024x768x24
+  lp_num_threads: null            # LP_NUM_THREADS for Mesa llvmpipe; null = not set (the paper's rounds 1 and 2).
+                                  # Do not cap it low: with 2, slow scenes ran into the episode time limit
+
+split:                            # files in splits/ebalfred/ (lists of [subset, index])
+  dev: dev.json                   # 167 development tasks, 38 scenes
+  trial: trial48.json             # 48 development tasks played live by the optimizer's trials
+  test: test.json                 # 133 test tasks, 35 other scenes
+
+agent:                            # the frozen backbone, in every agent run
+  model: gpt-6-luna
+  effort: low
+
+protocol:                         # upstream's episode limits and the bounds of the runner; not meant to be changed
+  max_steps: 30                   # executed skills per episode (EBAlfEnv)
+  max_invalid: 10                 # invalid actions per episode (EBAlfEnv); the optimizer's prompt states this number
+  resolution: 500                 # one 500x500 first-person image per planner call
+  episode_timeout: 1200           # seconds; an episode over it ends as a failure with status "timeout"
+  max_errors: 3                   # consecutive exceptions that end an episode as a failure with status "error"
+  max_env_tries: 3                # simulator starts per episode before status "env_error"
+
+run:
+  workers: 12                     # simulators in parallel in one agent run (each about 1.5 GB RAM and, with
+                                  # software rendering, as many render threads as it can get)
+  budget_usd: 1.0                 # one agent run starts no new episode above this estimated spend; never reached
+                                  # at paper settings (a run costs about 0.45 USD). The stage fails if tasks are
+                                  # left without a row
+
+optimizer:                        # experience analysis and module construction, both layers
+  model: gpt-6-luna
+  effort: high
+  max_tool_calls: 40
+  min_tool_calls: 14
+  trials: 2                       # live trials on split.trial per layer
+  trial_workers: 16
+  trial_budget_usd: 0.5
+
+select:
+  keep_layer2_despite_negative_trial: true   # the paper's rule: the trialed Layer 2 module is deployed even though
+                                  # its development trial was below the reference (78.7% against 87.2% on the same
+                                  # 47 tasks). false = deploy Layer 1 alone when Layer 2's trial is below its reference
+
+evaluate:
+  runs: 3                         # runs of every test task with Layer 1 + Layer 2; averaged within a task
+
+smoke:                            # --smoke: 2 development tasks, 1 trial task, 2 test tasks, smallest optimizer budget
+  split:
+    dev: smoke_dev.json
+    trial: smoke_trial.json
+    test: smoke_test.json
+  run:
+    workers: 2
+    budget_usd: 0.1
+  optimizer:
+    max_tool_calls: 12                # room to recover from a rejected trial (see docs: import quirk on Python 3.9)
+    min_tool_calls: 2
+    trials: 2
+    trial_workers: 1
+    trial_budget_usd: 0.05
+  evaluate:
+    runs: 1

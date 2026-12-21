@@ -1,0 +1,11 @@
+# Main environment: runs `python -m metaenv.run` (the staged pipeline driver). Each benchmark has its own
+# environment for its simulator; see envs/<benchmark>/ and scripts/setup/<benchmark>.sh.
+name: metaenv-main
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.16
+  - pip
+  - pip:
+      - openai==2.16.0
+      - PyYAML==6.0.3

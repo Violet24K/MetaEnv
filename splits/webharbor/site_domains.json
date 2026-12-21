@@ -1,0 +1,216 @@
+{
+ "_note": "WebHarbor sites grouped into 10 one-word domains by what the site is for (judged from site name and task text). Used to balance the two site folds over domains (metaenv/benchmarks/webharbor/folds.py) and to label experience records.",
+ "travel": {
+  "name": "Travel",
+  "description": "flights, trains, buses, hotels, rentals, cruises, tours, parking, transit, maps",
+  "sites": [
+   "airbnb",
+   "amtrak",
+   "booking",
+   "carnival_cruise",
+   "flightaware",
+   "google_flights",
+   "google_map",
+   "marriott",
+   "megabus",
+   "mta",
+   "qatar_airways",
+   "recreation_gov",
+   "ryanair",
+   "spothero",
+   "tourradar",
+   "trip_com",
+   "united_airlines",
+   "wanderlog"
+  ]
+ },
+ "shopping": {
+  "name": "Shopping",
+  "description": "e-commerce, brand stores, groceries, food ordering, product comparison",
+  "sites": [
+   "amazon",
+   "apple",
+   "backcountry",
+   "bestbuy",
+   "bh_photo",
+   "birkenstock",
+   "dillards",
+   "google_shopping",
+   "ikea",
+   "jcpenney",
+   "macys_wine_shop",
+   "michaels",
+   "micro_center",
+   "porsche",
+   "raising_canes",
+   "samsung",
+   "speedo",
+   "target",
+   "trader_joes",
+   "uniqlo",
+   "us_appliance",
+   "versus",
+   "wineaccess",
+   "zara"
+  ]
+ },
+ "listings": {
+  "name": "Listings",
+  "description": "search listings by criteria: cars, homes and rentals, land, student housing, pets, classifieds",
+  "sites": [
+   "adopt_a_pet",
+   "apartments_com",
+   "carmax",
+   "cars_com",
+   "carvana",
+   "compass",
+   "craigslist",
+   "kelley_blue_book",
+   "landwatch",
+   "parkers",
+   "petfinder",
+   "re_max",
+   "student_com"
+  ]
+ },
+ "services": {
+  "name": "Services",
+  "description": "government and public services, shipping and storage, local professionals, telecom plans, job boards",
+  "sites": [
+   "amazon_jobs",
+   "better_business_bureau",
+   "california_gov",
+   "chronicle_jobs",
+   "fedex",
+   "gov_uk",
+   "irs_refund",
+   "ohio_gov",
+   "ohiomeansjobs",
+   "public_storage",
+   "super_lawyers",
+   "thumbtack",
+   "u_s_customs",
+   "ups",
+   "us_doj",
+   "uscis",
+   "usps",
+   "verizon",
+   "virginia_dmv",
+   "walmart_careers",
+   "ziprecruiter"
+  ]
+ },
+ "finance": {
+  "name": "Finance",
+  "description": "banking, cards, markets, crypto, filings, statistics, startups",
+  "sites": [
+   "american_express",
+   "cboe",
+   "chase",
+   "coinmarketcap",
+   "google_finance",
+   "nyse",
+   "sec",
+   "smartasset",
+   "statista",
+   "y_combinator",
+   "yahoo_finance"
+  ]
+ },
+ "health": {
+  "name": "Health",
+  "description": "medical information, drugs, doctors, pharmacy, insurance, health statistics",
+  "sites": [
+   "americas_health_rankings",
+   "babycenter",
+   "cvs",
+   "drugs_com",
+   "healthgrades",
+   "healthline",
+   "mayo_clinic",
+   "medicare_gov",
+   "webmd",
+   "webmd_doctor"
+  ]
+ },
+ "education": {
+  "name": "Education",
+  "description": "universities, courses, papers, dictionaries, calculators, learning tools",
+  "sites": [
+   "arxiv",
+   "berkeley",
+   "cambridge_dictionary",
+   "coolmath4kids",
+   "coursera",
+   "dblp",
+   "iclr",
+   "instructure",
+   "merriam_webster",
+   "osu",
+   "phet_simulations",
+   "phys_org",
+   "stanford_university",
+   "university_of_michigan",
+   "wolfram_alpha"
+  ]
+ },
+ "technology": {
+  "name": "Technology",
+  "description": "code and ML platforms, cloud services, hardware, file hosting, web search",
+  "sites": [
+   "4shared",
+   "github",
+   "google_search",
+   "huggingface",
+   "kaggle",
+   "mega",
+   "microsoft_azure",
+   "nvidia",
+   "sourceforge"
+  ]
+ },
+ "news": {
+  "name": "News",
+  "description": "news, sports news and scores, weather",
+  "sites": [
+   "accuweather",
+   "bbc_news",
+   "espn",
+   "fox_sports",
+   "nba",
+   "nfl",
+   "the_weather_network",
+   "weather"
+  ]
+ },
+ "entertainment": {
+  "name": "Entertainment",
+  "description": "movies, music, games, video, social, events and ticketing, recipes, hobbies",
+  "sites": [
+   "9gag",
+   "akc",
+   "allrecipes",
+   "bandcamp",
+   "boardgamegeek",
+   "chess_com",
+   "cookpad",
+   "discogs",
+   "disney",
+   "eventbrite",
+   "fandom",
+   "ign",
+   "imdb",
+   "imgur",
+   "league_of_legends",
+   "red_bull",
+   "rotten_tomatoes",
+   "soundcloud",
+   "steam",
+   "stubhub",
+   "ted",
+   "ticketmaster",
+   "tumblr",
+   "youtube"
+  ]
+ }
+}

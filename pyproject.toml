@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metaenv"
+version = "1.0.0"
+description = "MetaEnv: agent-side interface adapters for environments built for humans"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = ["openai==2.16.0", "PyYAML==6.0.3"]
+
+[tool.setuptools.packages.find]
+include = ["metaenv*"]
+
+[tool.setuptools.package-data]
+metaenv = ["**/*.txt", "**/*.json", "**/*.patch", "**/*.sh"]

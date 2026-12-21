@@ -1,0 +1,9 @@
+# Host-side environment of the OfficeBench runner and optimizer (the office apps themselves run in the docker image).
+name: metaenv-officebench
+channels:
+  - defaults
+dependencies:
+  - python=3.12.16
+  - pip
+  - pip:
+      - -r requirements.lock.txt

@@ -1,0 +1,54 @@
+# MetaEnv on ScienceWorld. The defaults are the settings behind the paper's number (76.3); see docs/benchmarks/scienceworld.md.
+env:
+  conda: metaenv-scienceworld          # Python 3.10 + OpenJDK 11 + scienceworld==1.2.3 (scripts/setup/scienceworld.sh)
+
+model: gpt-6-luna                  # the frozen backbone: the agent and the optimizer
+exec_effort: low                   # reasoning effort of the agent
+optimizer_effort: high             # reasoning effort of experience analysis and module construction
+max_steps: 60                      # commands per game
+simplifications: easy              # the simulator's "easy" preset (teleport, open doors, self-watering pots, ...)
+workers: 20                        # games played in parallel (one Java process each)
+
+splits:                            # files of splits/scienceworld
+  train: trainA60.json             # 60 training variations: what the optimizer reads and runs its trials on
+  dev: dev60.json                  # 60 development variations: scores only, for the acceptance rule
+  test: [test90.json, test_b.json] # 90 + 85 test variations
+
+collect:
+  train_runs: 2                    # runs of the unadapted agent on the training variations (experience for layer 1)
+
+layer1:                            # the general module
+  max_tool_calls: 50
+  min_tool_calls: 15               # calls before the optimizer may submit
+  trials: 4                        # live trials on the 60 training variations
+
+layer2:                            # the environment-specific module, learned from games played with layer 1
+  max_tool_calls: 55
+  min_tool_calls: 15
+  trials: 4
+  kinds_prompt: null               # null: follow select.per_kind_gate. false: the instructions the paper's module
+                                   # was learned with. true: the later instructions that require kind(task).
+
+select:
+  dev_runs: 2                      # runs per condition on the development variations
+  enforce: true                    # a module that does not score higher on dev than what it is added to is not deployed
+  per_kind_gate: false             # false reproduces the paper's 76.3 (layer 2 as learned). true: keep layer 2 only
+                                   # for the kinds of task where it gained on training + development games.
+  min_gain: 0                      # per-kind gate: gain (points) a kind needs to be kept
+
+evaluate:
+  runs: 3                          # runs per test variation
+
+# --smoke: a few games, one run, the smallest optimizer budget that still goes through analysis, a live trial and
+# submission for both layers. Decisions are recorded but not enforced, so that every stage runs.
+smoke:
+  workers: 2
+  splits:
+    train: smoke_train.json
+    dev: smoke_dev.json
+    test: [smoke_test.json, smoke_test_b.json]
+  collect: {train_runs: 1}
+  layer1: {max_tool_calls: 12, min_tool_calls: 3, trials: 1}
+  layer2: {max_tool_calls: 12, min_tool_calls: 3, trials: 1}
+  select: {dev_runs: 1, enforce: false}
+  evaluate: {runs: 1}

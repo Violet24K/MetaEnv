@@ -1,0 +1,12 @@
+# ScienceWorld environment: the simulator is a Java program driven from Python through py4j.
+# Python 3.10 and OpenJDK 11 as in the paper's runs; Python packages are pinned in requirements.lock.txt.
+name: metaenv-scienceworld
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.10.22
+  - openjdk=11
+  - pip
+  - pip:
+      - -r requirements.lock.txt

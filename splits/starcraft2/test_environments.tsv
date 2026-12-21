@@ -1,0 +1,22 @@
+# The game environments of test.tsv (the unit that the bootstrap resamples) and their number of games.
+# opponent	map	difficulty	games
+Protoss	AutomatonLE	Medium	4
+Protoss	AutomatonLE	MediumHard	2
+Protoss	AutomatonLE	Hard	2
+Protoss	CyberForestLE	Medium	3
+Protoss	CyberForestLE	MediumHard	1
+Protoss	KairosJunctionLE	Medium	4
+Protoss	KairosJunctionLE	MediumHard	2
+Protoss	KairosJunctionLE	Hard	2
+Protoss	KingsCoveLE	Medium	3
+Protoss	KingsCoveLE	MediumHard	1
+Terran	AutomatonLE	Medium	4
+Terran	AutomatonLE	MediumHard	2
+Terran	AutomatonLE	Hard	2
+Terran	CyberForestLE	Medium	3
+Terran	CyberForestLE	MediumHard	1
+Terran	KairosJunctionLE	Medium	4
+Terran	KairosJunctionLE	MediumHard	2
+Terran	KairosJunctionLE	Hard	2
+Terran	KingsCoveLE	Medium	3
+Terran	KingsCoveLE	MediumHard	1

@@ -1,0 +1,11 @@
+# EB-ALFRED environment: Python 3.9 as in the paper's runs (AI2-THOR 2.1.0 needs the old Flask stack).
+# Python packages are pinned in requirements.lock.txt; EmbodiedBench itself is installed from the pinned checkout by
+# scripts/setup/ebalfred.sh (pip install --no-deps -e).
+name: metaenv-ebalfred
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9.23
+  - pip
+  - pip:
+      - -r requirements.lock.txt

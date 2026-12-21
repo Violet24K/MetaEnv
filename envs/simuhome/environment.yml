@@ -1,0 +1,8 @@
+name: metaenv-simuhome
+channels:
+  - defaults
+dependencies:
+  - python=3.13.18
+  - pip
+  - pip:
+      - -r requirements.lock.txt

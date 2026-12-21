@@ -1,0 +1,8 @@
+# Source games, 20-minute limit: played by the unadapted agent (tag base) and again with the general module (tag l1).
+# opponent	map	difficulty	repetition
+Zerg	AutomatonLE	Medium	0
+Zerg	AutomatonLE	MediumHard	0
+Zerg	AutomatonLE	Hard	0
+Zerg	KairosJunctionLE	Medium	0
+Zerg	KairosJunctionLE	MediumHard	0
+Zerg	KairosJunctionLE	Hard	0

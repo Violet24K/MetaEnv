@@ -1,0 +1,17 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# Downloaded benchmark sources and data (scripts/setup/*.sh recreate them)
+/data/
+
+# Everything a run generates: trajectories, experience, adapters, scores
+/runs/
+
+# Paper sources (not part of the code release)
+*_overleaf.zip

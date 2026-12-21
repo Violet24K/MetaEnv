@@ -1,0 +1,8 @@
+# Environment of the StarCraft II benchmark (the game runner and the module optimizer).
+# Python packages are installed from requirements.lock.txt by scripts/setup/starcraft2.sh.
+name: metaenv-starcraft2
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip

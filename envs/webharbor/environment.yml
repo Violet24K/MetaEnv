@@ -1,0 +1,8 @@
+# WebHarbor environment: the host-run site mirrors (Flask), the browser agent (browser-use + Chromium) and the
+# optimizers. Created by scripts/setup/webharbor.sh, which then installs requirements.lock.txt with --no-deps.
+name: metaenv-webharbor
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.16
+  - pip

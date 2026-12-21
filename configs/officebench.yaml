@@ -1,0 +1,56 @@
+# OfficeBench: defaults are the settings of the paper (MetaEnv = 56.5). See docs/benchmarks/officebench.md.
+
+env:
+  conda: metaenv-officebench          # host side: runner and optimizer (scripts/setup/officebench.sh)
+
+image: metaenv-officebench:1.0        # task container
+source: null                      # upstream source tree; null = $METAENV_DATA/officebench/source
+
+split:
+  folds: folds.json               # in splits/officebench/: two folds of 150 task instances, by workflow family
+  tasks: null                     # null = every task of a fold; or {A: [task ids], B: [task ids]} to restrict
+
+agent:                            # the frozen backbone, in every agent run
+  model: gpt-6-luna
+  effort: low
+  max_steps: 20                   # upstream's step limit
+
+run:
+  workers: 8                      # task containers in parallel (does not affect results)
+  budget_usd: 5.0                 # one agent run stops starting episodes at this estimated spend (never reached
+                                  # at paper settings: a run of 300 episodes costs about 1 USD)
+  retry_missing: 1                # passes that rerun episodes left without a result by a container failure
+
+collect:
+  runs: [base, base2]             # unadapted agent on all task instances; Layer 1 of a fold reads both runs of
+                                  # the opposite fold
+
+optimizer:                        # experience analysis and module construction
+  model: gpt-6-luna
+  effort: high
+  max_tool_calls: 60
+  min_tool_calls: 25
+  outcome: is_pass                # the episode outcome shown to the optimizer: upstream's checks, as in the
+                                  # paper's runs (is_pass_fix: the corrected email check; see the document)
+  parallel_folds: true            # build the modules of the two folds at the same time
+
+collect_l1:
+  runs: 1                         # runs of the source fold with Layer 1, read by Layer 2
+
+evaluate:
+  runs: 2                         # runs of every test instance with Layer 1 + Layer 2
+
+score:
+  outcome: is_pass_fix            # the paper's metric
+
+smoke:                            # --smoke: 9 task instances (5 of fold A, 4 of fold B), smallest optimizer budget
+  split:
+    tasks: {A: ["1-2"], B: ["1-11"]}
+  run:
+    workers: 4
+    budget_usd: 0.2
+  optimizer:
+    max_tool_calls: 12
+    min_tool_calls: 3
+  evaluate:
+    runs: 1

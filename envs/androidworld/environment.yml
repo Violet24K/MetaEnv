@@ -1,0 +1,11 @@
+# Host-side environment for AndroidWorld: the optimizer, the scoring code and, with the native runtime, the
+# emulator runs themselves. openjdk is only needed by sdkmanager / avdmanager in the native runtime.
+name: metaenv-androidworld
+channels:
+  - defaults
+dependencies:
+  - python=3.11.18
+  - pip
+  - openjdk=17.0.14
+  - pip:
+      - -r requirements.lock.txt

@@ -1,0 +1,74 @@
+# SimuHome: defaults are the settings of the paper (MetaEnv = 72.0). See docs/benchmarks/simuhome.md.
+
+env:
+  conda: metaenv-simuhome             # runner, optimizer and simulator (scripts/setup/simuhome.sh); Python 3.13
+
+upstream:
+  dir: SimuHome                   # the clone at the pinned commit, under $METAENV_DATA/simuhome/
+
+model: gpt-6-luna                 # the frozen backbone: agent, judges and optimizer
+exec_effort: low                  # the agent, in every run
+optimizer_effort: high            # experience analysis and module construction
+
+judge:                            # upstream's panel of three judge calls (question tasks and infeasible tasks)
+  model: gpt-6-luna
+  effort: low
+
+agent:                            # the official ReAct agent's limits and the runner's bounds; not meant to be changed
+  max_steps: 20                   # model replies per episode (upstream's limit)
+  episode_timeout: 600            # seconds; an episode over it is a failure with end "timeout"
+  max_tries: 3                    # attempts of an episode after a network / API / simulator error, then a failure
+
+adapter:
+  max_added_chars:                # what the modules' prompt hooks may append to one model call
+    layer1: 1800                  # checked by the optimizer for the general module
+    layer2: 2500                  # checked by the optimizer for the environment-specific module
+    total: 4500                   # enforced by the runner for both modules together
+
+simulator:                        # every worker starts its own simulator process (python -m src.simulator.api.app)
+  host: 127.0.0.1                 # address at which the workers reach it (upstream binds all interfaces)
+  port_base: 0                    # 0 = a free port chosen by the system for each worker; N = worker k uses port N + k
+
+workers: 16                       # episodes in parallel in an agent run and in a live trial
+
+splits:                           # files in splits/simuhome/
+  collect: dev180.json            # 180 development episodes (15 per group) played by the unadapted agent
+  trial: dev_trial.json           # 60 of them (5 per group): the optimizer's live trials, both layers
+  collect_l1: dev120.json         # the other 120, played with the general module
+  test: test.json                 # 300 test episodes in 178 other homes
+
+# budget_usd: an agent run starts no new episode above this estimated spend (METAENV_PRICES). A stage fails if an
+# episode was left out, so a budget never changes a score silently. At paper settings: 180 development episodes
+# 0.82 USD, 120 with the general module 0.60, a 60-episode trial 0.32, 300 test episodes 1.59.
+collect:
+  budget_usd: 1.5
+collect_l1:
+  budget_usd: 1.2
+
+layer1:                           # general module
+  max_tool_calls: 40
+  min_tool_calls: 14              # a submission before this many calls is refused
+  trials: 2                       # live trials on splits.trial
+  trial_budget_usd: 0.6
+layer2:                           # environment-specific module
+  max_tool_calls: 48
+  min_tool_calls: 14
+  trials: 3
+  trial_budget_usd: 0.6
+
+evaluate:
+  runs: 1                         # runs of every test episode; averaged within an episode if more than one
+  budget_usd: 2.2
+
+smoke:                            # --smoke: 2 development episodes, 1 trial episode, 2 test episodes, smallest optimizer budget
+  workers: 2
+  splits:
+    collect: smoke_dev.json
+    trial: smoke_trial.json
+    collect_l1: smoke_dev_rest.json
+    test: smoke_test.json
+  collect: {budget_usd: 0.1}
+  collect_l1: {budget_usd: 0.1}
+  layer1: {max_tool_calls: 8, min_tool_calls: 2, trials: 1, trial_budget_usd: 0.1}
+  layer2: {max_tool_calls: 8, min_tool_calls: 2, trials: 1, trial_budget_usd: 0.1}
+  evaluate: {runs: 1, budget_usd: 0.1}

@@ -1,0 +1,8 @@
+# Environment of the τ²-bench runner and optimizer. Created by scripts/setup/tau2bench.sh, which then installs
+# requirements.lock.txt and the upstream package (editable, from the pinned checkout).
+name: metaenv-tau2bench
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.16
+  - pip

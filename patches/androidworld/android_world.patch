@@ -1,0 +1,318 @@
+diff --git a/android_world/agents/infer.py b/android_world/agents/infer.py
+index 61182fd..7729868 100644
+--- a/android_world/agents/infer.py
++++ b/android_world/agents/infer.py
+@@ -241,6 +241,36 @@ class GeminiGcpWrapper(LlmWrapper, MultimodalLlmWrapper):
+     return converted
+ 
+ 
++class MetaEnvOpenAIWrapper(LlmWrapper, MultimodalLlmWrapper):
++  """MetaEnv: an OpenAI model called through metaenv.llm (the MetaEnv repository must be on PYTHONPATH).
++
++  The key is read from OPENAI_API_KEY and the reasoning effort from AW_EFFORT (default low). Token usage goes to
++  the METAENV_USAGE_LOG file, if set.
++  """
++
++  def __init__(self, model_name: str):
++    from metaenv import llm  # pylint: disable=g-import-not-at-top
++    self.model = model_name
++    self.client = llm.make_client(timeout=300, max_retries=3, tag='androidworld')
++
++  def predict(self, text_prompt: str) -> tuple[str, Optional[bool], Any]:
++    return self.predict_mm(text_prompt, [])
++
++  def predict_mm(self, text_prompt: str, images: list[np.ndarray]) -> tuple[str, Optional[bool], Any]:
++    content = [{'type': 'text', 'text': text_prompt}]
++    for image in images:
++      content.append({'type': 'image_url',
++                      'image_url': {'url': f'data:image/jpeg;base64,{Gpt4Wrapper.encode_image(image)}'}})
++    try:
++      r = self.client.chat.completions.create(
++          model=self.model, messages=[{'role': 'user', 'content': content}],
++          reasoning_effort=os.environ.get('AW_EFFORT', 'low'))
++    except Exception as e:  # pylint: disable=broad-exception-caught
++      print('Error calling the model:', e)
++      return ERROR_CALLING_LLM, None, None
++    return r.choices[0].message.content or '', True, r
++
++
+ class Gpt4Wrapper(LlmWrapper, MultimodalLlmWrapper):
+   """OpenAI GPT4 wrapper.
+ 
+diff --git a/android_world/agents/t3a.py b/android_world/agents/t3a.py
+index 56b4295..7b57591 100644
+--- a/android_world/agents/t3a.py
++++ b/android_world/agents/t3a.py
+@@ -14,6 +14,8 @@
+ 
+ """T3A: Text-only Autonomous Agent for Android."""
+ 
++import os
++import time
+ from android_world.agents import agent_utils
+ from android_world.agents import base_agent
+ from android_world.agents import infer
+@@ -23,6 +25,95 @@ from android_world.env import interface
+ from android_world.env import json_action
+ from android_world.env import representation_utils
+ 
++# MetaEnv: format retries (see T3A.step).
++_METAENV_FORMAT_REMINDER = (
++    '\n\nThat reply could not be parsed. Reply again in exactly this format, with one action from the list:\n'
++    'Reason: ...\nAction: {"action_type": ...}\n'
++    'To give the final answer to a question, use {"action_type": "answer", "text": "<answer>"}.'
++)
++
++
++def _metaenv_parse_json(action: str):
++  """First JSON object in the text, nested objects included (agent_utils.extract_json matches a non-greedy
++  regex up to the first '}')."""
++  import json  # pylint: disable=g-import-not-at-top
++  i = action.find('{')
++  if i < 0:
++    return None
++  try:
++    return json.JSONDecoder().raw_decode(action[i:])[0]
++  except ValueError:
++    return None
++
++
++def _metaenv_valid_action(action: str) -> bool:
++  try:
++    d = agent_utils.extract_json(action)
++    json_action.JSONAction(**d)  # pyrefly: ignore[bad-unpacking]
++    return True
++  except Exception:  # pylint: disable=broad-exception-caught
++    return False
++
++
++# MetaEnv: a learned OS-level module (written by the MetaEnv optimizer). AW_OS_MODULE = path of a Python file that may define any of
++#   action_prompt(prompt, ctx) -> str          rewrite the action-selection prompt
++#   before_action(action: dict, ctx)           -> dict: execute this instead; -> str: nothing more is executed
++#                                              and the string is reported to the agent as the step's result
++#   after_action(action: dict, ctx) -> None    after execution, before the next screen is read
++#   summary_prompt(prompt, ctx) -> str         rewrite the step-summary prompt
++# A hook that raises is ignored for that call (counted in step_data['os_errors']). Unset = behavior unchanged.
++def _metaenv_load_os_module():
++  path = os.environ.get('AW_OS_MODULE')
++  if not path:
++    return None
++  import importlib.util  # pylint: disable=g-import-not-at-top
++  spec = importlib.util.spec_from_file_location('metaenv_os_module', path)
++  mod = importlib.util.module_from_spec(spec)
++  spec.loader.exec_module(mod)
++  return mod
++
++
++class _MetaEnvCtx:
++  """What a hook may use: the task, the step counter, the screen, and the input layer (no app data access)."""
++
++  def __init__(self, agent, goal, ui_elements):
++    self._agent = agent
++    self.goal = goal
++    self.step = len(agent.history) + 1
++    self.max_steps = getattr(agent, '_max_steps', None)
++    self.ui_elements = ui_elements  # elements of the screen the agent saw this step (index = position)
++    self.history = [h.get('summary') or '' for h in agent.history]
++    self.memory = agent.metaenv_os_memory  # dict, kept for the whole episode
++    self.screen_size = agent.env.logical_screen_size
++
++  def screen(self):
++    """Current UI elements, read now without waiting."""
++    return self._agent.env.get_state(wait_to_stabilize=False).ui_elements
++
++  def execute(self, action: dict):
++    """Run one standard action (same JSON as the agent's actions) now."""
++    self._agent.env.execute_action(json_action.JSONAction(**action))
++
++  def key(self, keycode: str):
++    """Press a key, e.g. 'KEYCODE_DEL', 'KEYCODE_MOVE_END', 'KEYCODE_ENTER'."""
++    adb_utils.press_keyboard_generic(keycode, self._agent.env.controller)
++
++  def key_combo(self, keycodes):
++    """Press keys together, e.g. ['KEYCODE_CTRL_LEFT', 'KEYCODE_A'] (select all)."""
++    adb_utils.issue_generic_request(['shell', 'input', 'keycombination'] + list(keycodes),
++                                    self._agent.env.controller)
++
++  def type(self, text: str):
++    """Type text into the focused field (no enter)."""
++    adb_utils.type_text(text, self._agent.env.controller)
++
++  def tap(self, x: int, y: int):
++    adb_utils.tap_screen(int(x), int(y), self._agent.env.controller)
++
++  def sleep(self, seconds: float):
++    time.sleep(min(float(seconds), 10.0))
++
++
+ PROMPT_PREFIX = (
+     'You are an agent who can operate an Android phone on behalf of a user.'
+     " Based on user's goal/request, you may\n"
+@@ -287,13 +378,28 @@ class T3A(base_agent.EnvironmentInteractingAgent):
+     """
+     super().__init__(env, name)
+     self.llm = llm
++    self.metaenv_os_module = _metaenv_load_os_module()
++    self.metaenv_os_memory = {}
+     self.history = []
+     self.additional_guidelines = None
+ 
++  def _metaenv_hook(self, name, value, ctx, step_data):
++    """Call hook `name` of the OS module with (value, ctx). Returns its result, or None if absent or it raised."""
++    fn = getattr(self.metaenv_os_module, name, None) if self.metaenv_os_module else None
++    if fn is None:
++      return None
++    try:
++      return fn(value, ctx)
++    except Exception as e:  # pylint: disable=broad-exception-caught
++      print(f'OS module hook {name} raised: {e!r}')
++      step_data.setdefault('os_errors', []).append(f'{name}: {e!r}'[:300])
++      return None
++
+   def reset(self, go_home_on_reset: bool = False):
+     super().reset(go_home_on_reset)
+     self.env.hide_automation_ui()
+     self.history = []
++    self.metaenv_os_memory = {}
+ 
+   def set_task_guidelines(self, task_guidelines: list[str]) -> None:
+     self.additional_guidelines = task_guidelines
+@@ -334,6 +440,10 @@ class T3A(base_agent.EnvironmentInteractingAgent):
+         before_element_list,
+         self.additional_guidelines,
+     )
++    os_ctx = _MetaEnvCtx(self, goal, ui_elements) if self.metaenv_os_module else None
++    new_prompt = self._metaenv_hook('action_prompt', action_prompt, os_ctx, step_data)
++    if isinstance(new_prompt, str) and new_prompt.strip():
++      action_prompt = new_prompt
+     step_data['action_prompt'] = action_prompt
+     action_output, is_safe, raw_response = self.llm.predict(
+         action_prompt,
+@@ -352,6 +462,22 @@ Action: {{"action_type": "status", "goal_status": "infeasible"}}"""
+ 
+     reason, action = m3a_utils.parse_reason_action_output(action_output)
+ 
++    # MetaEnv: format retries. An unparsable reply (e.g. a bare answer without "Action:") wastes a step in upstream
++    # T3A; ask again with a reminder instead, up to AW_FORMAT_RETRIES times (default 2, 0 = upstream behavior).
++    step_data['format_retries'] = 0
++    for _ in range(int(os.environ.get('AW_FORMAT_RETRIES', '2'))):
++      if reason and action and _metaenv_valid_action(action):
++        break
++      step_data['format_retries'] += 1
++      action_output, is_safe, raw_response = self.llm.predict(
++          action_prompt + '\n\nYour previous reply was:\n' + (action_output or '(empty)') + _METAENV_FORMAT_REMINDER
++      )
++      if not raw_response:
++        raise RuntimeError('Error calling LLM in action selection phase.')
++      step_data['action_output'] = action_output
++      step_data['action_raw_response'] = raw_response
++      reason, action = m3a_utils.parse_reason_action_output(action_output)
++
+     # If the output is not in the right format, add it to step summary which
+     # will be passed to next step and return.
+     if (not reason) or (not action):
+@@ -370,9 +496,21 @@ Action: {{"action_type": "status", "goal_status": "infeasible"}}"""
+     print('Action: ' + action)
+     print('Reason: ' + reason)
+ 
++    parsed = _metaenv_parse_json(action)
++    os_action = None
++    if self.metaenv_os_module and isinstance(parsed, dict):
++      os_action = self._metaenv_hook('before_action', dict(parsed), os_ctx, step_data)
++      if isinstance(os_action, str):  # the module handled (or refused) the action itself
++        print('OS module result: ' + os_action[:500])
++        step_data['os_result'] = os_action
++        step_data['summary'] = f'Action selected: {action}. {os_action}'
++        self.history.append(step_data)
++        return base_agent.AgentInteractionResult(False, step_data)
++      if isinstance(os_action, dict) and os_action != parsed:
++        step_data['os_rewritten_action'] = os_action
+     try:
+       converted_action = json_action.JSONAction(
+-          **agent_utils.extract_json(action),  # pyrefly: ignore[bad-unpacking]
++          **(os_action if isinstance(os_action, dict) else agent_utils.extract_json(action)),  # pyrefly: ignore[bad-unpacking]
+       )
+     except Exception as e:  # pylint: disable=broad-exception-caught
+       print('Failed to convert the output to a valid action.')
+@@ -442,6 +580,16 @@ Action: {{"action_type": "status", "goal_status": "infeasible"}}"""
+           step_data,
+       )
+ 
++    # MetaEnv: an answer ends the episode. Upstream expects a separate `status complete` afterwards, and gpt-6-luna
++    # often repeats `answer` until the step budget runs out, which scores 0 even with a correct answer.
++    # AW_ANSWER_ENDS=0 restores upstream behavior.
++    if converted_action.action_type == 'answer' and os.environ.get('AW_ANSWER_ENDS', '1') != '0':
++      step_data['summary'] = f'Action selected: {action}. Answer given; episode finished.'
++      self.history.append(step_data)
++      return base_agent.AgentInteractionResult(True, step_data)
++
++    if self.metaenv_os_module:
++      self._metaenv_hook('after_action', os_action if isinstance(os_action, dict) else parsed, os_ctx, step_data)
+     state = self.get_post_transition_state()
+     ui_elements = state.ui_elements
+ 
+@@ -462,6 +610,9 @@ Action: {{"action_type": "status", "goal_status": "infeasible"}}"""
+         after_element_list,
+     )
+ 
++    new_prompt = self._metaenv_hook('summary_prompt', summary_prompt, os_ctx, step_data)
++    if isinstance(new_prompt, str) and new_prompt.strip():
++      summary_prompt = new_prompt
+     summary, is_safe, raw_response = self.llm.predict(
+         summary_prompt,
+     )
+diff --git a/android_world/task_evals/utils/sqlite_utils.py b/android_world/task_evals/utils/sqlite_utils.py
+index 5a0e87d..e276f71 100644
+--- a/android_world/task_evals/utils/sqlite_utils.py
++++ b/android_world/task_evals/utils/sqlite_utils.py
+@@ -15,7 +15,10 @@
+ """Utility functions for interacting with SQLite database on an Android device."""
+ 
+ import os
+-import sqlite3
++try:  # MetaEnv: conda's sqlite lacks FTS4, which the Joplin database needs
++  import pysqlite3 as sqlite3
++except ImportError:
++  import sqlite3
+ import time
+ from typing import Optional, Type
+ from android_world.env import adb_utils
+diff --git a/run.py b/run.py
+index ac79006..ac7a467 100644
+--- a/run.py
++++ b/run.py
+@@ -48,6 +48,7 @@ os.environ['GRPC_TRACE'] = 'none'  # Disable tracing
+ def _find_adb_directory() -> str:
+   """Returns the directory where adb is located."""
+   potential_paths = [
++      os.path.join(os.environ.get('ANDROID_HOME', '/nonexistent'), 'platform-tools/adb'),  # MetaEnv
+       os.path.expanduser('~/Library/Android/sdk/platform-tools/adb'),
+       os.path.expanduser('~/Android/Sdk/platform-tools/adb'),
+   ]
+@@ -73,6 +74,9 @@ _EMULATOR_SETUP = flags.DEFINE_boolean(
+     ' before running Android World. After an emulator is setup, this flag'
+     ' should always be False.',
+ )
++_GRPC_PORT = flags.DEFINE_integer(  # MetaEnv: one gRPC port per parallel emulator
++    'grpc_port', 8554, 'The gRPC port of the running emulator (-grpc flag).'
++)
+ _DEVICE_CONSOLE_PORT = flags.DEFINE_integer(
+     'console_port',
+     5554,
+@@ -171,6 +175,8 @@ def _get_agent(
+         env, infer.GeminiGcpWrapper(model_name='gemini-1.5-pro-latest')
+     )
+   # GPT.
++  elif _AGENT_NAME.value == 't3a_openai':  # MetaEnv: T3A with the model named by AW_MODEL, called through metaenv.llm
++    agent = t3a.T3A(env, infer.MetaEnvOpenAIWrapper(os.environ.get('AW_MODEL', 'gpt-6-luna')))
+   elif _AGENT_NAME.value == 't3a_gpt4':
+     agent = t3a.T3A(env, infer.Gpt4Wrapper('gpt-4-turbo-2024-04-09'))
+   elif _AGENT_NAME.value == 'm3a_gpt4v':
+@@ -200,6 +206,7 @@ def _main() -> None:
+       console_port=_DEVICE_CONSOLE_PORT.value,
+       emulator_setup=_EMULATOR_SETUP.value,
+       adb_path=_ADB_PATH.value,
++      grpc_port=_GRPC_PORT.value,
+   )
+ 
+   n_task_combinations = _N_TASK_COMBINATIONS.value

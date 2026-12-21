@@ -1,0 +1,61 @@
+# StarCraft II (TextStarCraft II). Defaults are the settings behind the paper's MetaEnv number (16 wins in 48 games).
+# docs/benchmarks/starcraft2.md explains every entry and where its value comes from.
+
+env: {conda: metaenv-starcraft2}
+
+model: gpt-6-luna
+
+agent:                      # the execution agent in every game (runner.py)
+  effort: none              # reasoning effort of the agent; the games behind the paper number were played with "none"
+  ai_build: randombuild     # build of the built-in opponent
+  game_budget_usd: 2.0      # a game is abandoned (and excluded as an error row) beyond this estimated spend
+  workers: 12               # games played at the same time; each is one CPU-only StarCraft II process (about 2 GB RAM)
+  launch_stagger_s: 2       # pause between two game launches
+  start_timeout_min: 10     # a game without a first decision after this long is killed and started again
+  wall_timeout_min: 180     # a game process running longer than this is killed and started again
+  attempts: 3               # attempts per game (only for games that leave no result: failed launch or timeout)
+
+collect:                    # Step 1: unadapted agent on the source games (opponent Zerg)
+  batches:
+    - {tag: base, split: source_20min.tsv, max_game_min: 20}
+
+layer1:                     # Steps 2-3: general module from the games of `collect`
+  runs: [base]
+  train_opp: Zerg
+  effort: high              # reasoning effort of the optimizer
+  max_game_min: 20          # time limit stated in the optimizer's prompt (written as it should be printed)
+  max_tool_calls: 60
+  min_tool_calls: 25
+
+collect_l1:                 # Step 1': agent with the general module on the source games
+  batches:
+    - {tag: l1, split: source_20min.tsv, max_game_min: 20}
+    - {tag: l1_30, split: source_30min.tsv, max_game_min: 30}
+
+layer2:                     # Steps 2-3: game-specific module from the games of `collect_l1`
+  runs: [l1, l1_30]
+  train_opp: Zerg
+  effort: high
+  max_game_min: 30.0
+  max_tool_calls: 60
+  min_tool_calls: 25
+
+evaluate:                   # Step 4: both modules on the held-out opponents (Terran, Protoss)
+  tag: l12_30
+  split: test.tsv
+  max_game_min: 30
+
+score:
+  source_opp: Zerg          # rows against this race are never scored
+
+smoke:                      # --smoke: one short source game, one short evaluation game, smallest optimizer budget
+  agent: {workers: 2, wall_timeout_min: 30}
+  collect:
+    batches:
+      - {tag: base, split: smoke_source.tsv, max_game_min: 1}
+  layer1: {max_game_min: 1, max_tool_calls: 8, min_tool_calls: 3, effort: low}
+  collect_l1:
+    batches:
+      - {tag: l1, split: smoke_source.tsv, max_game_min: 1}
+  layer2: {runs: [l1], max_game_min: 1, max_tool_calls: 8, min_tool_calls: 3, effort: low}
+  evaluate: {split: smoke_test.tsv, max_game_min: 1}

@@ -1,0 +1,22 @@
+{
+ "A": {
+  "apps": [
+   "Contacts",
+   "System"
+  ],
+  "tasks": [
+   "ContactsAddContact",
+   "SystemBrightnessMax"
+  ]
+ },
+ "B": {
+  "apps": [
+   "Camera",
+   "Clock"
+  ],
+  "tasks": [
+   "CameraTakePhoto",
+   "ClockStopWatchRunning"
+  ]
+ }
+}

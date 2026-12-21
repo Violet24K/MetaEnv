@@ -1,0 +1,100 @@
+# WebHarbor: MetaEnv transferred from site fold A to site fold B. Defaults are the settings of the paper
+# (docs/benchmarks/webharbor.md lists where each value comes from).
+
+env:
+  conda: metaenv-webharbor
+
+model: gpt-6-luna            # frozen backbone: task agent, experience analysis and optimizer
+
+# ---- data
+folds:
+  file: folds.json           # splits/webharbor/folds.json: two domain-balanced folds of 28 sites
+  source: A                  # tasks, trajectories and check results of these sites may be read
+  target: B                  # reported fold; only task-free local exploration is allowed before evaluation
+sites: {}                    # optional explicit lists {source: [...], target: [...]} instead of the folds
+tasks_per_site: 0            # 0 = every task of a site; N = the first N (smoke only)
+
+# ---- the task agent (identical in every stage; the backbone and these settings never change)
+agent:
+  effort: low                # reasoning effort of execution
+  max_steps: 15              # actions per task
+  format_retries: 2          # re-asks after a reply that is not one JSON action
+  task_timeout: 900          # wall-clock seconds per task
+  shards: 3                  # replicas of a site that share its tasks (parallelism only)
+
+# ---- stage: collect (unadapted agent on the source fold)
+collect:
+  budget_usd: 0.6            # spending cap of one site's run (estimated from tokens)
+
+# ---- stage: explore (task-free exploration of every site; no-experience adapters)
+explore:
+  optimizer: &optimizer
+    effort: medium           # reasoning effort of the adapter-writing optimizer (the value the paper's runs used)
+    seed: 0                  # written into the prompt as a run nonce
+    max_tool_calls: 30       # explore + try_action + submit_adapter calls; the last ones are forced submissions
+    max_tries: 8             # try_action calls
+    min_explore: 8           # explore calls required before a submission is accepted
+    max_rejects: 3           # rejections by the local test gate before failing actions are dropped
+    budget_usd: 0.6          # spending cap of one optimizer episode
+    guidance: false          # the no-experience optimizer writes actions only
+    retries: 1               # extra attempts when the optimizer process leaves no episode at all
+  source_eval:               # the no-experience adapter of a SOURCE site on that site's tasks
+    repeats: 1
+    budget_usd: 1.0
+
+# ---- stage: layer1 (records per source site, then agent-level guidance)
+layer1:
+  effort: high               # reasoning effort of experience analysis
+  parallel: 8                # concurrent record requests
+
+# ---- stage: layer2 (brief per target site, then the target site's adapter)
+layer2:
+  brief:
+    effort: high
+    parallel: 8
+  optimizer:
+    <<: *optimizer
+    guidance: true           # the adapter may carry up to 12 lines of site guidance in the agent's prompt
+
+# ---- stage: evaluate (target fold)
+evaluate:
+  repeats: 1
+  budget_usd: 1.0
+
+# ---- stage: score
+score:
+  # The paper averages over the 27 fold-B sites that had every condition of its ablation; `birkenstock` was left
+  # out because the optimizer of another condition failed on it. score.json also reports the mean over all sites.
+  exclude_sites: [birkenstock]
+
+# ---- machine
+workers: 8                   # sites handled at once; each uses `agent.shards` site replicas and browsers
+ports:
+  base: 40000                # unreplicated sites: base + index in upstream's site list (not used by the pipeline)
+  replica_base: 61000        # replica r of site i listens on replica_base + (r - 1) * <number of sites> + i
+scratch_dir: null            # site replicas and their server logs (also: METAENV_WH_SCRATCH). Default: <run directory>/scratch,
+                             # or a directory below the system's temporary directory if the run directory is on a
+                             # network file system (NFS, Lustre, ...), where SQLite and file removal are unreliable.
+
+# ---- overrides of `--smoke`: one source site, one target site, two tasks each, small optimizer budgets
+smoke:
+  sites:
+    file: smoke.json         # splits/webharbor/smoke.json
+  tasks_per_site: 2
+  workers: 2
+  explore:
+    optimizer:
+      max_tool_calls: 12
+      max_tries: 3
+      min_explore: 3
+      budget_usd: 0.1
+      retries: 0
+  layer2:
+    optimizer:
+      max_tool_calls: 16
+      max_tries: 4
+      min_explore: 3
+      budget_usd: 0.1
+      retries: 0
+  score:
+    exclude_sites: []
