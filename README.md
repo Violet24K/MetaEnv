@@ -1,6 +1,6 @@
 <div align="center">
 
-# Learning to Build an Agent-Native World
+# MetaEnv: Learning to Build an Agent-Native World
 
 **Zihao Li · Sirui Chen · Xuying Ning · Tianxin Wei · Xiyuan Yang · Jingrui He**
 
